@@ -4,6 +4,23 @@ param(
 
 Write-AlpacaOutput "Using COSMO Alpaca override"
 
+if (Get-AlpacaIsDebugMode) {
+    $parametersForDebug = $Parameters.Clone()
+    foreach ($key in $Parameters.Keys) {
+        if ($key -match '^(bc)?authContext$' -and $Parameters[$key] -is [System.Collections.IDictionary]) {
+            $redactedAuthContext = @{}
+            foreach ($authKey in $Parameters[$key].PSBase.Keys) {
+                $redactedAuthContext[$authKey] = '<redacted>'
+            }
+            $parametersForDebug[$key] = $redactedAuthContext
+        }
+        elseif ($key -match 'authContext|credential|password|token|secret') {
+            $parametersForDebug[$key] = '<redacted>'
+        }
+    }
+
+    Write-AlpacaDebug "Run-TestsInBcContainer parameters: $($parametersForDebug | ConvertTo-Json -Depth 100 -Compress)"
+}
 
 if ($AlGoRunTestsInBcContainer) {
     Write-AlpacaOutput "Invoking Run-TestsInBcContainer override"
