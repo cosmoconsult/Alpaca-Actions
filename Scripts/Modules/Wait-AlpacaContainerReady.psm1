@@ -52,18 +52,33 @@ function Wait-AlpacaContainerReady {
             $headers = Get-AlpacaAuthenticationHeaders -Token $Token
             $headers.add("accept", "application/text")
 
-            $queryParams = @{
-                tailLines = 5000
+            $containerApiUrParams = @{
+                Controller = "Container"
+                Endpoint = "Container"
+                Ressource = $ContainerName
             }
-            $apiUrl = Get-AlpacaEndpointUrlWithParam -Controller "Container" -Endpoint "Container" -Ressource $ContainerName -RouteSuffix "logs" -QueryParams $queryParams
-            $statusApiUrl = Get-AlpacaEndpointUrlWithParam -Controller "Container" -Endpoint "Container" -Ressource $ContainerName
+            $logsApiUrlParams = $containerApiUrParams.Clone() + @{
+                RouteSuffix = "logs"
+                QueryParams = @{
+                    tailLines = 5000
+                }
+            }
+            $statusApiUrlParams = $containerApiUrParams.Clone()
+
+            $logsApiUrl = Get-AlpacaEndpointUrlWithParam @logsApiUrlParams
+            $statusApiUrl = Get-AlpacaEndpointUrlWithParam @statusApiUrlParams
             $nextStatusCheck = (Get-Date).AddMinutes(1)
 
             while ($waitForContainer) {
 
+                if ($takenLines -ge ($logsApiUrlParams.QueryParams.tailLines - 2500)) {
+                    $logsApiUrlParams.QueryParams.tailLines += 2500
+                    $logsApiUrl = Get-AlpacaEndpointUrlWithParam @logsApiUrlParams
+                }
+
                 $content = @()
                 try {
-                    $result = Invoke-AlpacaApiRequest -Url $apiUrl -Method 'Get' -Headers $headers
+                    $result = Invoke-AlpacaApiRequest -Url $logsApiUrl -Method 'Get' -Headers $headers
                     $content = $result -split "\n"
                 }
                 catch {
