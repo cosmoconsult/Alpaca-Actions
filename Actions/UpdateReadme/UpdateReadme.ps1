@@ -61,6 +61,17 @@ function GetMarkdownSafeText {
     return ($Text -replace '\|', '\|' -replace '(\r\n|\r|\n)', ' ').Trim()
 }
 
+function GetRepoRelativePath {
+    param(
+        [string]$RepoRoot,
+        [string]$RelativePath
+    )
+
+    $repoAbsolutePath = [System.IO.Path]::GetFullPath($RepoRoot)
+    $absolutePath = [System.IO.Path]::GetFullPath((Join-Path $repoAbsolutePath $RelativePath))
+    return [System.IO.Path]::GetRelativePath($repoAbsolutePath, $absolutePath).Replace('\', '/')
+}
+
 function GetAppLogoPath {
     param(
         [string]$RepoRoot,
@@ -68,18 +79,21 @@ function GetAppLogoPath {
         [string]$Logo
     )
 
-    $logoFile = if ([string]::IsNullOrWhiteSpace($Logo)) { 'logo.png' } else { $Logo.Trim() }
+    if ([string]::IsNullOrWhiteSpace($Logo)) {
+        return $null
+    }
 
+    $logoFile = $Logo.Trim()
     if ($logoFile -match '^(?i)(https?://|data:)') {
         return $logoFile
     }
 
-    $repoAbsolutePath = [System.IO.Path]::GetFullPath($RepoRoot)
-    $candidateRelativePath = Join-Path $RelativeFolder $logoFile
-    $candidateAbsolutePath = [System.IO.Path]::GetFullPath((Join-Path $repoAbsolutePath $candidateRelativePath))
-    $normalizedRelativePath = [System.IO.Path]::GetRelativePath($repoAbsolutePath, $candidateAbsolutePath)
+    $logoRelativePath = GetRepoRelativePath -RepoRoot $RepoRoot -RelativePath (Join-Path $RelativeFolder $logoFile)
+    if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot $logoRelativePath) -PathType Leaf)) {
+        return $null
+    }
 
-    return $normalizedRelativePath.Replace('\', '/')
+    return $logoRelativePath
 }
 
 function GetSortedAppsForProject {
@@ -99,7 +113,7 @@ function GetSortedAppsForProject {
         $appJson = Get-Content -LiteralPath $appJsonFile -Raw | ConvertFrom-Json
 
         $description = if (-not [string]::IsNullOrWhiteSpace($appJson.brief)) { [string]$appJson.brief } else { [string]$appJson.description }
-        $relativeFolder = $appRelativeDirectory.Replace('\', '/')
+        $relativeFolder = GetRepoRelativePath -RepoRoot $RepoRoot -RelativePath $appRelativeDirectory
         $logoPath = GetAppLogoPath -RepoRoot $RepoRoot -RelativeFolder $relativeFolder -Logo ([string]$appJson.logo)
         $kindInfo = switch ($true) {
             $($appDir -in $projectSettings.appFolders) { [pscustomobject]@{ Name = 'App'; Rank = 0 } }
@@ -126,7 +140,7 @@ function GetSortedAppsForProject {
             Name           = $appJson.name
             Publisher      = $appJson.publisher
             Description    = $description
-            RelativeFolder = $relativeFolder -replace '^(?:\./)+'
+            RelativeFolder = $relativeFolder
             LogoPath       = $logoPath
             KindName       = $kindInfo.Name
             KindRank       = $kindInfo.Rank
@@ -168,8 +182,10 @@ function GetHeaderBlock {
     $links = @($helpLink, $privacyLink, $eulaLink) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
 
     $r += '<!--MainAppId:{0}-->' -f $selectedApp.Id
-    $r += '<p align="center"><img src="{0}" height="80" alt="Logo of {1}" /></p>' -f $selectedApp.LogoPath, $selectedApp.Name
-    $r += ''
+    if (-not [string]::IsNullOrWhiteSpace($selectedApp.LogoPath)) {
+        $r += '<p align="center"><img src="{0}" height="80" alt="Logo of {1}" /></p>' -f $selectedApp.LogoPath, $selectedApp.Name
+        $r += ''
+    }
     $r += '<h1 align="center">{0}</h1>' -f $selectedApp.Name
     $r += ''
     $r += '<p align="center">'
