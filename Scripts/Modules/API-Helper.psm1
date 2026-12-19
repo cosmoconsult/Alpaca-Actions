@@ -60,7 +60,9 @@ function Invoke-AlpacaApiRequest {
         [string] $Method = 'Get',
         [Hashtable] $Headers,
         [object] $Body,
+        [Hashtable] $Form,
         [int] $Retries = 0,
+        [int] $TimeoutSec = 0,
         [System.Net.HttpStatusCode[]] $NoRetryStatusCodes = @()
     )
 
@@ -73,11 +75,25 @@ function Invoke-AlpacaApiRequest {
     [System.Net.HttpStatusCode]::UnprocessableEntity,  # 422
     [System.Net.HttpStatusCode]::NotImplemented        # 501
 
+    $requestParams = @{
+        Uri                   = $Url
+        Method                = $Method
+        Headers               = $Headers
+        AllowInsecureRedirect = $true
+        TimeoutSec            = $TimeoutSec
+    }
+    if ($Form) {
+        $requestParams.Form = $Form
+    }
+    else {
+        $requestParams.Body = $Body
+    }
+
     $maxAttempts = $Retries + 1
     foreach ($attempt in 1..$maxAttempts) {
         Write-AlpacaDebug -Message "Invoking Alpaca-Api: $Url ($Method) - Attempt $attempt of $maxAttempts"
         try {
-            return Invoke-RestMethod -Uri $Url -Method $Method -Headers $Headers -Body $Body -AllowInsecureRedirect
+            return Invoke-RestMethod @requestParams
         }
         catch {
             if ($attempt -lt $maxAttempts) {

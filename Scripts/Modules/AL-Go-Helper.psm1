@@ -337,6 +337,7 @@ function Get-AlpacaALGoSettings {
         translationLanguages                   = @()
         testTranslations                       = $false
         testTranslationRules                   = @()
+        deployScope                            = $null
     }
 
     $alpacaProperty = ([pscustomobject]$Settings).PSObject.Properties['alpaca']
@@ -382,15 +383,23 @@ function Test-AlpacaALGoSettings {
         translationLanguages                   = [array]
         testTranslations                       = [bool]
         testTranslationRules                   = [array]
+        deployScope                            = [string]
     }
 
     foreach ($keyValue in $alpacaSettingsTypes.GetEnumerator()) {
         $prop = $keyValue.Key
         $type = $keyValue.Value
-        if ($alpacaSettings.PSObject.Properties[$prop] -and $null -ne $alpacaSettings.$prop) {
-            if ($alpacaSettings.$prop -isnot $type) {
+        if ($AlpacaSettings.PSObject.Properties[$prop] -and $null -ne $AlpacaSettings.$prop) {
+            if ($AlpacaSettings.$prop -isnot $type) {
                 throw "Setting 'alpaca' > '$prop' has an invalid type. Expected type: $type"
             }
+        }
+    }
+
+    $allowedDeployScopes = @('Tenant', 'Global', 'Dev')
+    if ($AlpacaSettings.PSObject.Properties['deployScope'] -and $null -ne $AlpacaSettings.deployScope) {
+        if ($AlpacaSettings.deployScope -notin $allowedDeployScopes) {
+            throw "Setting 'alpaca' > 'deployScope' has an invalid value '$($AlpacaSettings.deployScope)'. Allowed values: $($allowedDeployScopes -join ', ')"
         }
     }
 }

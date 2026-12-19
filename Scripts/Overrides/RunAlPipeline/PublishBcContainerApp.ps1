@@ -128,12 +128,23 @@ if ($appInfos) {
         $appFiles = Sort-AppFilesByDependencies -appFiles $appFiles
     }
 
-    foreach ($appFile in $appFiles) {
-        Publish-AlpacaBcApp -ContainerUrl $Parameters.Environment `
-            -ContainerUser $Parameters.bcAuthContext.username `
-            -ContainerPassword $Parameters.bcAuthContext.Password `
-            -Path $appFile
+    $alpacaSettings = Get-AlpacaALGoSettings -Settings ($env:Settings | ConvertFrom-Json)
+    $syncMode = 'Add'
+    if ($Parameters.ContainsKey('syncMode') -and $Parameters['syncMode'] -eq 'ForceSync') {
+        $syncMode = 'ForceSync'
     }
+
+    # Without a configured scope, the API uses its default
+    $scopeParameters = @{}
+    if ($alpacaSettings.deployScope) {
+        $scopeParameters['DeployScope'] = $alpacaSettings.deployScope
+    }
+
+    Publish-AlpacaApps -Token $env:_token `
+        -ContainerName $env:ALPACA_CONTAINER_ID `
+        -AppFiles $appFiles `
+        -SyncMode $syncMode `
+        @scopeParameters
 
     $publishedAppInfos += $appInfos
     Set-Variable -Name alpacaPublishedAppInfos -Value $publishedAppInfos -Scope Script

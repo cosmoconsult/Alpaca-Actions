@@ -39,7 +39,7 @@
         'Get-AlpacaConfigSyncStatus.psm1',
         'New-AlpacaContainer.psm1',
         'Output-Helper.psm1',
-        'Publish-AlpacaBcApp.psm1',
+        'Publish-AlpacaApps.psm1',
         'Get-AlpacaAppInfo.psm1',
         'Get-AlpacaContainer.psm1',
         'Remove-AlpacaContainer.psm1',
